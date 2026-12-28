@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>藥草店與暗房 · Herboristerie</title>
+<meta name="description" content="一間法式藥草店，旁邊有扇透著紅光的門。放進你的照片，推門進暗房，親手把它沖洗出來。照片只留在你的瀏覽器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#101a15; --cream:#efe6d0; --brass:#b08d57; --brass-dim:rgba(176,141,87,.55);
+    --panel:rgba(16,22,18,.72); --panel-edge:rgba(176,141,87,.38);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0d1511}
+  body{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;color:var(--cream)}
+  #stage{position:fixed;inset:0}
+  canvas#scene{display:block;width:100%;height:100%;touch-action:none;cursor:default}
+  canvas#scene.hot{cursor:pointer}
+  canvas#scene.grab{cursor:grab}
+  canvas#scene.grabbing{cursor:grabbing}
+
+  header{
+    position:fixed;top:max(14px,env(safe-area-inset-top));left:18px;z-index:5;pointer-events:none;
+    text-shadow:0 1px 10px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.6);
+  }
+  header h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.34em}
+  header p{margin:3px 0 0 2px;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;
+    font-size:14px;letter-spacing:.22em;color:rgba(239,230,208,.78)}
+  #privacy{
+    position:fixed;top:max(16px,env(safe-area-inset-top));right:18px;z-index:5;pointer-events:none;
+    font-size:11.5px;letter-spacing:.18em;color:rgba(239,230,208,.72);text-align:right;
+    text-shadow:0 1px 8px rgba(0,0,0,.8);
+  }
+  #hint{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;
+    font-size:12.5px;letter-spacing:.22em;color:rgba(239,230,208,.85);white-space:nowrap;
+    text-shadow:0 1px 10px rgba(0,0,0,.9);transition:opacity .4s;
+  }
+  nav#controls{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;
+    display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:96vw;
+  }
+  nav#controls button{
+    appearance:none;border:1px solid var(--panel-edge);background:var(--panel);
+    color:var(--cream);font-family:inherit;font-size:13px;letter-spacing:.16em;
+    padding:8px 15px 8px 17px;border-radius:999px;cursor:pointer;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    transition:border-color .25s,background .25s,color .25s;
+  }
+  nav#controls button:hover{border-color:var(--brass);background:rgba(28,38,30,.85)}
+  nav#controls button.on{color:#e8cf9e;border-color:var(--brass)}
+  nav#controls button.primary{border-color:rgba(190,60,45,.65);color:#f3d9c8}
+  nav#controls button.primary:hover{border-color:#c8452f;background:rgba(52,20,16,.85)}
+  nav#controls button:disabled{opacity:.38;cursor:default}
+  nav#controls button.warn{border-color:#c8452f;color:#f0b9a6}
+
+  #dropveil{
+    position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+    background:rgba(10,16,12,.72);border:2px dashed var(--brass-dim);margin:14px;border-radius:18px;
+    font-size:17px;letter-spacing:.3em;color:var(--cream);pointer-events:none;text-align:center;
+  }
+  #dropveil.show{display:flex}
+
+  #lightbox{
+    position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:rgba(6,9,7,.88);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  }
+  #lightbox.show{display:flex}
+  #lightbox figure{margin:0;text-align:center;max-width:92vw}
+  #lightbox .mat{
+    background:linear-gradient(160deg,#f4ecd9,#e7dcc2);padding:16px 16px 12px;
+    box-shadow:0 30px 80px rgba(0,0,0,.8),0 4px 18px rgba(0,0,0,.6);display:inline-block;
+  }
+  #lightbox img{display:block;max-width:min(84vw,760px);max-height:68vh;object-fit:contain;background:#d8cdb2}
+  #lightbox figcaption{
+    margin-top:10px;color:#4c3d28;font-size:13px;letter-spacing:.24em;
+    font-family:"Cormorant Garamond","Noto Serif TC",serif;
+  }
+  #lightbox figcaption .dot{color:#b3231b}
+  #lightbox .row{margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #lightbox .row button{
+    appearance:none;border:1px solid var(--panel-edge);background:var(--panel);color:var(--cream);
+    font-family:inherit;font-size:13px;letter-spacing:.16em;padding:8px 16px;border-radius:999px;cursor:pointer;
+  }
+  #lightbox .row button:hover{border-color:var(--brass)}
+
+  @media (max-width:700px){
+    header h1{font-size:16px;letter-spacing:.26em}
+    header p{font-size:12px}
+    #privacy{display:none}
+    #hint{font-size:11.5px;bottom:calc(104px + env(safe-area-inset-bottom));white-space:normal;text-align:center;width:92vw}
+    nav#controls{gap:6px}
+    nav#controls button{font-size:12px;padding:7px 11px 7px 13px}
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="scene" aria-label="法式藥草店與暗房互動場景"></canvas></div>
+
+<header>
+  <h1>藥草店與暗房</h1>
+  <p>Herboristerie &amp; Chambre noire</p>
+</header>
+<div id="privacy">照片只留在你的瀏覽器<br>不會上傳到任何地方</div>
+<div id="hint"></div>
+
+<nav id="controls" aria-label="操作">
+  <button id="btnUpload" type="button">放入照片</button>
+  <button id="btnDrawer" type="button">拉開抽屜</button>
+  <button id="btnMag" type="button" class="on">放大鏡</button>
+  <button id="btnDevelop" type="button" class="primary" hidden>沖洗下一張</button>
+  <button id="btnDoor" type="button" class="primary">推門進暗房</button>
+  <button id="btnSound" type="button" class="on">聲音</button>
+  <button id="btnFull" type="button">全螢幕</button>
+  <button id="btnClear" type="button">清除照片</button>
+</nav>
+
+<div id="dropveil">放開，把照片放進藥草櫃</div>
+
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="照片放大">
+  <figure>
+    <div class="mat"><img id="lbImg" alt="你的照片"><figcaption id="lbCap"></figcaption></div>
+    <div class="row">
+      <button id="lbDevelop" type="button">拿去暗房沖洗</button>
+      <button id="lbReplace" type="button">換這張</button>
+      <button id="lbRemove" type="button">移除</button>
+      <button id="lbClose" type="button">合上</button>
+    </div>
+  </figure>
+</div>
+
+<input id="fileInput" type="file" accept="image/*" multiple hidden>
+
+<script>
+"use strict";
+/* ============================================================
+   藥草店與暗房 — Herboristerie & Chambre noire
+   訪客的照片只存在自己的瀏覽器（IndexedDB），永不上傳。
+   ============================================================ */
+const MAX_PHOTOS = 12;
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+const scene = document.createElement("canvas");       // offscreen: magnifier samples this
+const sctx = scene.getContext("2d");
+
+let W = 0, H = 0, DPR = 1, MOBILE = false;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  W = window.innerWidth; H = window.innerHeight;
+  MOBILE = W < 700;
+  for (const c of [canvas, scene]){
+    c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+  }
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  if (!mag.placed){ mag.x = W * (MOBILE ? 0.78 : 0.665); mag.y = H * 0.60; mag.placed = true; }
+  mag.r = MOBILE ? 62 : 88;
+}
+window.addEventListener("resize", resize);
+
+/* ---------- state ---------- */
+// slots[i] = null | { src:dataURL, img:Image, developed:boolean }
+let slots = new Array(MAX_PHOTOS).fill(null);
+let room = "shop";                    // 'shop' | 'dark'
+let transition = null;                // {t, dir:'in'|'out', cx, cy}
+let drawers = [0, 0];                 // open amount 0..1
+let drawerTarget = [0, 0];
+const mag = { on:true, x:0, y:0, r:88, drag:false, placed:false };
+let developing = null;                // {index, t, phase:'developing'|'ready'}
+let paper = { x:0, y:0, drag:false, dx:0, dy:0, home:null };
+let soundOn = true;
+let hotspots = [];                    // rebuilt every frame: {x,y,w,h,type,index}
+let hintTimer = 0;
+
+const $ = id => document.getElementById(id);
+const hintEl = $("hint");
+function setHint(text, sticky){
+  hintEl.textContent = text || "";
+  hintEl.style.opacity = text ? 1 : 0;
+  clearTimeout(hintTimer);
+  if (text && !sticky) hintTimer = setTimeout(()=>{ hintEl.style.opacity = 0; }, 4200);
+}
+function defaultHint(){
+  const n = slots.filter(Boolean).length;
+  if (room === "shop"){
+    if (n === 0) setHint("櫃子還空著 — 把你的照片放進來", true);
+    else if (slots.some(s => s && !s.developed)) setHint("右邊那扇門透著紅光，推門進暗房沖洗", true);
+    else setHint("全部沖洗好了，標籤上有紅點記號", true);
+  } else {
+    if (developing && developing.phase === "developing") setHint("影像正在藥水裡慢慢浮出來…", true);
+    else if (developing && developing.phase === "ready") setHint("沖好了 — 點相紙或按鈕，夾上晾繩", true);
+    else if (nextUndeveloped() >= 0) setHint("把相紙拖進第一個顯影盤，或按「沖洗下一張」", true);
+    else if (n === 0) setHint("暗房裡還沒有相紙 — 先回藥草店放照片", true);
+    else setHint("都沖洗完了，回藥草店看看紅點記號", true);
+  }
+}
+
+/* ---------- persistence (IndexedDB, localStorage fallback) ---------- */
+const DB_NAME = "herboristerie-darkroom", DB_KEY = "photos-v1";
+let idb = null;
+function openDB(){
+  return new Promise(resolve => {
+    if (!("indexedDB" in window)) return resolve(null);
+    try{
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    }catch(e){ resolve(null); }
+  });
+}
+async function loadPhotos(){
+  idb = await openDB();
+  let data = null;
+  if (idb){
+    data = await new Promise(resolve => {
+      try{
+        const rq = idb.transaction("kv","readonly").objectStore("kv").get(DB_KEY);
+        rq.onsuccess = () => resolve(rq.result || null);
+        rq.onerror = () => resolve(null);
+      }catch(e){ resolve(null); }
+    });
+  }
+  if (!data){
+    try{ const raw = localStorage.getItem(DB_KEY); if (raw) data = JSON.parse(raw); }catch(e){}
+  }
+  if (Array.isArray(data)){
+    data.slice(0, MAX_PHOTOS).forEach((d, i) => {
+      if (d && d.src) slots[i] = makeSlot(d.src, !!d.developed);
+    });
+  }
+  refreshUI(); defaultHint();
+}
+let saveTimer = 0;
+function savePhotos(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const data = slots.map(s => s ? { src:s.src, developed:s.developed } : null);
+    if (idb){
+      try{ idb.transaction("kv","readwrite").objectStore("kv").put(data, DB_KEY); return; }catch(e){}
+    }
+    try{ localStorage.setItem(DB_KEY, JSON.stringify(data)); }
+    catch(e){ setHint("瀏覽器儲存空間不足，照片這次不會被記住"); }
+  }, 250);
+}
+function makeSlot(src, developed){
+  const img = new Image();
+  img.src = src;
+  return { src, img, developed };
+}
+
+/* ---------- photo intake ---------- */
+let pendingSlot = -1;   // >=0: replace that slot with the next chosen file
+const fileInput = $("fileInput");
+function pickFiles(slot){
+  pendingSlot = (typeof slot === "number") ? slot : -1;
+  fileInput.multiple = pendingSlot < 0;
+  fileInput.value = "";
+  fileInput.click();
+}
+fileInput.addEventListener("change", () => {
+  if (fileInput.files.length) intakeFiles([...fileInput.files]);
+});
+function downscale(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d");
+      g.fillStyle = "#efe6d0"; g.fillRect(0, 0, w, h);
+      g.drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+    img.src = url;
+  });
+}
+async function intakeFiles(files){
+  const imgs = files.filter(f => f.type.startsWith("image/"));
+  if (!imgs.length){ setHint("那不是照片檔案"); return; }
+  let added = 0;
+  for (const f of imgs){
+    let idx = -1;
+    if (pendingSlot >= 0){ idx = pendingSlot; pendingSlot = -1; }
+    else idx = slots.findIndex(s => !s);
+    if (idx < 0){ setHint("櫃子滿了 — 最多放 12 張"); break; }
+    try{
+      const src = await downscale(f);
+      slots[idx] = makeSlot(src, false);
+      added++;
+    }catch(e){ /* skip unreadable file */ }
+  }
+  if (added){
+    savePhotos(); refreshUI(); defaultHint();
+    playTick();
+    if (room === "dark") setHint("照片放進藥草櫃了 — 回外間看看，或直接沖洗");
+  }
+}
+/* drag & drop anywhere */
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; $("dropveil").classList.add("show"); });
+window.addEventListener("dragleave", e => { e.preventDefault(); if (--dragDepth <= 0){ dragDepth = 0; $("dropveil").classList.remove("show"); } });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => {
+  e.preventDefault(); dragDepth = 0; $("dropveil").classList.remove("show");
+  if (e.dataTransfer && e.dataTransfer.files.length) intakeFiles([...e.dataTransfer.files]);
+});
+
+/* ---------- tiny synthesized sound ---------- */
+let AC = null;
+function audio(){
+  if (!soundOn) return null;
+  if (!AC){ try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ return null; } }
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function noiseBurst(dur, freq, gain, type){
+  const ac = audio(); if (!ac) return;
+  const n = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, n, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type = type || "bandpass"; f.frequency.value = freq; f.Q.value = 0.9;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(gain, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  src.connect(f).connect(g).connect(ac.destination);
+  src.start();
+}
+function tone(f0, f1, dur, gain, type){
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(f0, ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), ac.currentTime + dur);
+  g.gain.setValueAtTime(gain, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur);
+}
+const playTick   = () => noiseBurst(0.07, 2400, 0.10, "highpass");
+const playDrawer = () => noiseBurst(0.55, 420, 0.16, "lowpass");
+const playDoor   = () => { tone(140, 70, 0.9, 0.05, "triangle"); noiseBurst(0.8, 300, 0.10, "lowpass"); };
+const playWater  = () => { noiseBurst(1.6, 900, 0.10, "bandpass"); setTimeout(()=>noiseBurst(1.2, 620, 0.07, "bandpass"), 500); };
+const playClip   = () => { noiseBurst(0.05, 3200, 0.12, "highpass"); tone(880, 660, 0.18, 0.03); };
+
+/* ---------- drawing helpers ---------- */
+function rr(g, x, y, w, h, r){
+  r = Math.min(r, w/2, h/2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function seeded(n){ const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function woodPanel(g, x, y, w, h, base, dark, seed){
+  const grad = g.createLinearGradient(x, y, x + w, y);
+  grad.addColorStop(0, dark); grad.addColorStop(0.5, base); grad.addColorStop(1, dark);
+  g.fillStyle = grad; g.fillRect(x, y, w, h);
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.strokeStyle = "rgba(0,0,0,0.16)"; g.lineWidth = 1;
+  const lines = Math.max(4, Math.floor(w / 14));
+  for (let i = 0; i < lines; i++){
+    const lx = x + (i + seeded(seed + i) * 0.8) * (w / lines);
+    g.beginPath();
+    g.moveTo(lx, y);
+    g.bezierCurveTo(lx + 3 * Math.sin(seed + i), y + h * 0.33,
+                    lx - 3 * Math.cos(seed + i * 2), y + h * 0.66, lx, y + h);
+    g.stroke();
+  }
+  g.strokeStyle = "rgba(255,225,180,0.05)";
+  for (let i = 0; i < lines; i += 2){
+    const lx = x + (i + 0.5) * (w / lines);
+    g.beginPath(); g.moveTo(lx, y); g.lineTo(lx + 2, y + h); g.stroke();
+  }
+  g.restore();
+}
+function brassDot(g, x, y, r){
+  const grad = g.createRadialGradient(x - r*0.35, y - r*0.35, r*0.1, x, y, r);
+  grad.addColorStop(0, "#e8cf9e"); grad.addColorStop(0.55, "#b08d57"); grad.addColorStop(1, "#6e5527");
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+function coverDraw(g, img, x, y, w, h){
+  if (!img || !img.complete || !img.naturalWidth) return false;
+  const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  g.restore();
+  return true;
+}
+const SERIF = '"Cormorant Garamond", Georgia, serif';
+const TC = '"Noto Serif TC","Songti TC",serif';
+
+/* grain pattern */
+const grainC = document.createElement("canvas"); grainC.width = grainC.height = 140;
+(function(){
+  const g = grainC.getContext("2d");
+  const id = g.createImageData(140, 140);
+  for (let i = 0; i < id.data.length; i += 4){
+    const v = 110 + Math.random() * 90;
+    id.data[i] = id.data[i+1] = id.data[i+2] = v; id.data[i+3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+})();
+
+/* ---------- layout ---------- */
+function layout(){
+  const floorY = H * 0.80;
+  const cab = MOBILE
+    ? { x: W * 0.045, y: H * 0.115, w: W * 0.615, h: floorY - H * 0.115 }
+    : { x: W * 0.205, y: H * 0.085, w: W * 0.445, h: floorY - H * 0.085 };
+  const door = MOBILE
+    ? { x: W * 0.705, y: H * 0.16, w: W * 0.255, h: floorY - H * 0.16 }
+    : { x: W * 0.795, y: H * 0.13, w: W * 0.145, h: floorY - H * 0.13 };
+  return { floorY, cab, door };
+}
+function frameRects(){
+  /* returns rects for slots 0..5 (cabinet) — drawer slots computed separately */
+  const { cab } = layout();
+  const innerX = cab.x + cab.w * 0.055, innerW = cab.w * 0.89;
+  const topY = cab.y + cab.h * 0.145, gridH = cab.h * 0.475;
+  const gapX = innerW * 0.035, gapY = gridH * 0.055;
+  const fw = (innerW - gapX * 2) / 3, fh = (gridH - gapY) / 2;
+  const rects = [];
+  for (let i = 0; i < 6; i++){
+    const col = i % 3, row = Math.floor(i / 3);
+    rects.push({ x: innerX + col * (fw + gapX), y: topY + row * (fh + gapY), w: fw, h: fh });
+  }
+  return rects;
+}
+function drawerGeom(d){
+  const { cab, floorY } = layout();
+  const x = cab.x + cab.w * 0.045, w = cab.w * 0.91;
+  const zoneY = cab.y + cab.h * 0.775, zoneH = cab.h * 0.205;
+  const dh = zoneH / 2 - 4;
+  const y = zoneY + d * (zoneH / 2 + 2);
+  const ext = drawers[d] * Math.min(H * (MOBILE ? 0.07 : 0.09), MOBILE ? 64 : 86); // tray extends toward viewer
+  return { x, y, w, h: dh, ext, floorY };
+}
+function drawerFrameRects(d){
+  const g = drawerGeom(d);
+  const innerX = g.x + g.w * 0.04, innerW = g.w * 0.92;
+  const gapX = innerW * 0.035;
+  const fw = (innerW - gapX * 2) / 3;
+  const fh = Math.min(g.ext * 0.92, fw * 1.05);
+  const rects = [];
+  for (let i = 0; i < 3; i++){
+    rects.push({ x: innerX + i * (fw + gapX), y: g.y + g.h + 6 + (g.ext - fh) * 0.35, w: fw, h: fh });
+  }
+  return rects;
+}
+
+/* ---------- shared scene pieces ---------- */
+function drawWallAndFloor(g, dark){
+  const { floorY } = layout();
+  const wall = g.createLinearGradient(0, 0, 0, floorY);
+  if (dark){ wall.addColorStop(0, "#241010"); wall.addColorStop(1, "#170b0a"); }
+  else { wall.addColorStop(0, "#2b4536"); wall.addColorStop(0.6, "#22392c"); wall.addColorStop(1, "#1a2c21"); }
+  g.fillStyle = wall; g.fillRect(0, 0, W, floorY);
+  /* plaster mottling */
+  for (let i = 0; i < 90; i++){
+    const x = seeded(i * 3 + 1) * W, y = seeded(i * 3 + 2) * floorY, r = 30 + seeded(i * 3 + 3) * 130;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, dark ? "rgba(120,40,30,0.05)" : (i % 2 ? "rgba(255,240,200,0.035)" : "rgba(0,0,0,0.07)"));
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  if (!dark){
+    /* wainscoting */
+    const wy = floorY - H * 0.155;
+    woodPanel(g, 0, wy, W, floorY - wy, "#3a2a1c", "#241809", 7);
+    g.fillStyle = "rgba(232,207,158,0.20)"; g.fillRect(0, wy, W, 2);
+    g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, wy + 2, W, 3);
+    const panels = Math.max(4, Math.floor(W / 190));
+    g.strokeStyle = "rgba(0,0,0,0.4)"; g.lineWidth = 2;
+    for (let i = 0; i < panels; i++){
+      const px = (i + 0.12) * (W / panels), pw = (W / panels) * 0.76;
+      g.strokeRect(px, wy + 14, pw, floorY - wy - 26);
+      g.strokeStyle = "rgba(255,225,180,0.07)";
+      g.strokeRect(px + 3, wy + 17, pw - 6, floorY - wy - 32);
+      g.strokeStyle = "rgba(0,0,0,0.4)";
+    }
+  }
+  /* floor planks with perspective */
+  const fl = g.createLinearGradient(0, floorY, 0, H);
+  if (dark){ fl.addColorStop(0, "#2a1812"); fl.addColorStop(1, "#140906"); }
+  else { fl.addColorStop(0, "#4a3520"); fl.addColorStop(1, "#241708"); }
+  g.fillStyle = fl; g.fillRect(0, floorY, W, H - floorY);
+  g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 1.5;
+  const rows = 5;
+  for (let i = 1; i <= rows; i++){
+    const y = floorY + (H - floorY) * Math.pow(i / rows, 1.6);
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+  }
+  const vpX = W * 0.52;
+  for (let i = -8; i <= 8; i++){
+    g.beginPath();
+    g.moveTo(vpX + i * W * 0.055, floorY);
+    g.lineTo(vpX + i * W * 0.16, H);
+    g.stroke();
+  }
+  g.fillStyle = "rgba(0,0,0,0.5)"; g.fillRect(0, floorY - 2, W, 3);
+}
+function drawBottle(g, x, y, w, h, label, tint, seed){
+  /* glass herb bottle, y = bottom */
+  const top = y - h;
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = 6; g.shadowOffsetY = 3;
+  const grad = g.createLinearGradient(x, top, x + w, top);
+  grad.addColorStop(0, tint[0]); grad.addColorStop(0.35, tint[1]); grad.addColorStop(1, tint[0]);
+  g.fillStyle = grad;
+  rr(g, x, top + h * 0.22, w, h * 0.78, w * 0.18); g.fill();
+  g.shadowColor = "transparent";
+  g.fillRect(x + w * 0.32, top + h * 0.10, w * 0.36, h * 0.16);       // neck
+  /* contents */
+  g.fillStyle = "rgba(20,26,16,0.35)";
+  rr(g, x + 2, top + h * 0.42, w - 4, h * 0.56, w * 0.14); g.fill();
+  for (let i = 0; i < 7; i++){
+    g.fillStyle = `rgba(${120 + seeded(seed+i)*60|0},${125 + seeded(seed+i+9)*45|0},90,0.5)`;
+    g.beginPath();
+    g.ellipse(x + w * (0.2 + seeded(seed + i * 2) * 0.6), top + h * (0.5 + seeded(seed + i * 3) * 0.42),
+              w * 0.09, h * 0.05, seeded(seed + i) * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  /* cork */
+  g.fillStyle = "#a8835c";
+  rr(g, x + w * 0.30, top, w * 0.40, h * 0.13, 2); g.fill();
+  g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(x + w * 0.30, top + h * 0.10, w * 0.40, 2);
+  /* label */
+  const lw = w * 0.78, lh = h * 0.34, lx = x + (w - lw) / 2, ly = top + h * 0.50;
+  g.fillStyle = "#ece0c4"; rr(g, lx, ly, lw, lh, 2); g.fill();
+  g.strokeStyle = "rgba(120,95,55,0.7)"; g.lineWidth = 1; rr(g, lx + 2.5, ly + 2.5, lw - 5, lh - 5, 1.5); g.stroke();
+  g.fillStyle = "#4c3d28"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `italic 600 ${Math.max(8, Math.min(lw * 0.30, lh * 0.52))}px ${SERIF}`;
+  g.fillText(label, x + w / 2, ly + lh / 2 + 0.5, lw - 6);
+  /* glass highlight */
+  g.fillStyle = "rgba(255,250,235,0.20)";
+  rr(g, x + w * 0.13, top + h * 0.28, w * 0.13, h * 0.62, w * 0.06); g.fill();
+  g.restore();
+}
+function drawBundle(g, x, y, len, tone, seed, sway){
+  /* hanging dried herb bundle, y = tie point, hangs downward */
+  g.save();
+  g.translate(x, y); g.rotate(sway);
+  g.strokeStyle = "rgba(210,190,150,0.8)"; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(0, -len * 0.55); g.lineTo(0, 0); g.stroke();
+  const stems = 13;
+  for (let i = 0; i < stems; i++){
+    const a = (i / (stems - 1) - 0.5) * 0.85 + (seeded(seed + i) - 0.5) * 0.15;
+    const l = len * (0.82 + seeded(seed + i * 2) * 0.3);
+    const ex = Math.sin(a) * l * 0.42, ey = Math.cos(a) * l;
+    g.strokeStyle = "rgba(105,112,80,0.85)"; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(0, 0);
+    g.quadraticCurveTo(ex * 0.3, ey * 0.55, ex, ey); g.stroke();
+    /* buds / leaves along the outer half */
+    for (let j = 0; j < 5; j++){
+      const t = 0.55 + j * 0.11;
+      const bx = ex * t * (0.6 + 0.4 * t), by = ey * t;
+      g.fillStyle = tone[j % tone.length];
+      g.beginPath();
+      g.ellipse(bx + (seeded(seed + i * 7 + j) - 0.5) * 5, by, 2.6 + seeded(seed + j + i) * 2.2,
+                4.4 + seeded(seed + i + j * 3) * 3, a, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  /* twine */
+  g.strokeStyle = "#b49b6d"; g.lineWidth = 2.4;
+  for (let i = 0; i < 3; i++){ g.beginPath(); g.moveTo(-6, 2 + i * 4); g.lineTo(6, 5 + i * 4); g.stroke(); }
+  g.restore();
+}
+const LAV = ["rgba(141,132,166,0.92)", "rgba(120,110,148,0.92)", "rgba(158,148,182,0.9)"];
+const SAGE = ["rgba(138,154,123,0.92)", "rgba(112,130,100,0.92)", "rgba(160,172,142,0.9)"];
+const WHEAT = ["rgba(196,170,116,0.92)", "rgba(176,148,96,0.92)", "rgba(212,190,140,0.9)"];
+
+function drawSpecimenFrame(g, r, index, t){
+  const slot = slots[index];
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 4;
+  woodPanel(g, r.x, r.y, r.w, r.h, "#5d422a", "#3c2812", index * 13 + 3);
+  g.shadowColor = "transparent";
+  g.strokeStyle = "rgba(232,207,158,0.35)"; g.lineWidth = 1;
+  g.strokeRect(r.x + 2.5, r.y + 2.5, r.w - 5, r.h - 5);
+  const mat = Math.max(5, r.w * 0.055);
+  const labelH = Math.max(15, r.h * 0.13);
+  const ix = r.x + mat, iy = r.y + mat, iw = r.w - mat * 2, ih = r.h - mat * 2 - labelH;
+  /* cream mat */
+  const mg = g.createLinearGradient(ix, iy, ix, iy + ih + labelH);
+  mg.addColorStop(0, "#f2e9d2"); mg.addColorStop(1, "#e2d4b4");
+  g.fillStyle = mg; g.fillRect(ix, iy, iw, ih + labelH);
+  if (slot){
+    if (!coverDraw(g, slot.img, ix, iy, iw, ih)){
+      g.fillStyle = "#d9cdae"; g.fillRect(ix, iy, iw, ih);
+    }
+    /* slight age + inner shadow */
+    g.fillStyle = "rgba(120,90,40,0.07)"; g.fillRect(ix, iy, iw, ih);
+    const ish = g.createLinearGradient(ix, iy, ix, iy + 14);
+    ish.addColorStop(0, "rgba(0,0,0,0.28)"); ish.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = ish; g.fillRect(ix, iy, iw, 14);
+  } else {
+    /* empty: faint botanical sketch + invitation */
+    g.fillStyle = "#eee3c8"; g.fillRect(ix, iy, iw, ih);
+    g.strokeStyle = "rgba(110,125,95,0.5)"; g.lineWidth = 1.2;
+    const cx = ix + iw / 2, baseY = iy + ih * 0.86, topY = iy + ih * 0.20;
+    g.beginPath(); g.moveTo(cx, baseY);
+    g.quadraticCurveTo(cx - iw * 0.06, (baseY + topY) / 2, cx, topY); g.stroke();
+    for (let i = 0; i < 5; i++){
+      const yy = baseY - (baseY - topY) * (0.18 + i * 0.17);
+      const dir = i % 2 ? 1 : -1;
+      g.beginPath(); g.moveTo(cx, yy);
+      g.quadraticCurveTo(cx + dir * iw * 0.16, yy - ih * 0.05, cx + dir * iw * 0.24, yy - ih * 0.13);
+      g.stroke();
+      g.fillStyle = "rgba(138,154,123,0.35)";
+      g.beginPath();
+      g.ellipse(cx + dir * iw * 0.24, yy - ih * 0.13, iw * 0.045, ih * 0.035, dir * 0.7, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "rgba(92,74,48,0.85)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `${Math.max(10, Math.min(14, iw * 0.105))}px ${TC}`;
+    g.fillText("放入你的照片", cx, iy + ih * 0.93);
+  }
+  /* label strip */
+  const ly = iy + ih;
+  g.fillStyle = "rgba(120,95,55,0.35)"; g.fillRect(ix, ly, iw, 1);
+  g.fillStyle = "#54432a"; g.textAlign = "left"; g.textBaseline = "middle";
+  g.font = `italic 600 ${Math.max(10, labelH * 0.62)}px ${SERIF}`;
+  g.fillText("No." + String(index + 1).padStart(2, "0"), ix + 6, ly + labelH / 2 + 1);
+  if (slot && slot.developed){
+    const dx = ix + iw - labelH * 0.62;
+    g.fillStyle = "#b3231b";
+    g.beginPath(); g.arc(dx, ly + labelH / 2, Math.max(3, labelH * 0.17), 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#8c3a30"; g.textAlign = "right";
+    g.font = `${Math.max(9, labelH * 0.5)}px ${TC}`;
+    g.fillText("已沖洗", dx - labelH * 0.32, ly + labelH / 2 + 1);
+  } else {
+    g.fillStyle = "rgba(84,67,42,0.55)"; g.textAlign = "right";
+    g.font = `italic ${Math.max(9, labelH * 0.52)}px ${SERIF}`;
+    g.fillText(["Lavande","Sauge","Thym","Menthe","Camomille","Romarin",
+                "Verveine","Mélisse","Ortie","Absinthe","Achillée","Valériane"][index],
+               ix + iw - 6, ly + labelH / 2 + 1);
+  }
+  g.restore();
+  hotspots.push({ x: r.x, y: r.y, w: r.w, h: r.h, type: "frame", index });
+}
+
+
+/* ---------- the herboristerie ---------- */
+function drawShop(g, t){
+  const { floorY, cab, door } = layout();
+  drawWallAndFloor(g, false);
+
+  /* window light from the left, blind bands drifting */
+  g.save();
+  g.beginPath(); g.rect(0, 0, W, floorY); g.clip();
+  const light = g.createLinearGradient(0, 0, W * 0.85, H * 0.4);
+  light.addColorStop(0, "rgba(255,226,170,0.20)");
+  light.addColorStop(0.55, "rgba(255,226,170,0.05)");
+  light.addColorStop(1, "rgba(255,226,170,0)");
+  g.fillStyle = light; g.fillRect(0, 0, W, floorY);
+  const drift = Math.sin(t * 0.00007) * W * 0.02;
+  g.translate(drift, 0); g.rotate(-0.045);
+  for (let i = 0; i < 9; i++){
+    const y = H * 0.02 + i * H * 0.085 + Math.sin(t * 0.0001 + i) * 3;
+    const band = g.createLinearGradient(0, y, 0, y + H * 0.045);
+    band.addColorStop(0, "rgba(10,18,12,0)");
+    band.addColorStop(0.5, "rgba(10,18,12,0.16)");
+    band.addColorStop(1, "rgba(10,18,12,0)");
+    g.fillStyle = band; g.fillRect(-W * 0.1, y, W * 0.92, H * 0.045);
+  }
+  g.restore();
+  /* leaf shadows, top-left, slowly breathing */
+  g.save();
+  for (let i = 0; i < 16; i++){
+    const bx = W * 0.02 + seeded(i * 5 + 1) * W * 0.30 + Math.sin(t * 0.00022 + i * 1.7) * 9;
+    const by = H * 0.02 + seeded(i * 5 + 2) * H * 0.30 + Math.cos(t * 0.00018 + i) * 7;
+    const r = 26 + seeded(i * 5 + 3) * 60;
+    const rg = g.createRadialGradient(bx, by, 0, bx, by, r);
+    rg.addColorStop(0, "rgba(8,16,10,0.20)"); rg.addColorStop(1, "rgba(8,16,10,0)");
+    g.fillStyle = rg;
+    g.beginPath(); g.ellipse(bx, by, r, r * 0.55, seeded(i) * 3, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+
+  /* ---- left wall shelves with herb bottles (desktop) ---- */
+  if (!MOBILE){
+    const sx = W * 0.028, sw = W * 0.145;
+    const shelves = [
+      { y: H * 0.30, items: [["Lavande", ["#3d4a3a","#5d7050"]], ["Sauge", ["#4a3f2a","#77653f"]], ["Thym", ["#37473e","#57705f"]]] },
+      { y: H * 0.475, items: [["Menthe", ["#2f4438","#4d6b55"]], ["Romarin", ["#453a28","#6f5c38"]], ["Ortie", ["#3a4634","#5c6e4e"]]] },
+    ];
+    for (const sh of shelves){
+      sh.items.forEach(([label, tint], i) => {
+        const bw = sw * 0.27, bh = H * (0.105 + seeded(i + sh.y) * 0.03);
+        drawBottle(g, sx + i * sw * 0.335, sh.y, bw, bh, label, tint, i * 17 + sh.y);
+      });
+      woodPanel(g, sx - 6, sh.y, sw + 12, 9, "#5d422a", "#38250f", sh.y);
+      g.fillStyle = "rgba(0,0,0,0.4)";
+      g.beginPath();
+      g.moveTo(sx + 4, sh.y + 9); g.lineTo(sx + 20, sh.y + 9); g.lineTo(sx + 4, sh.y + 30); g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(sx + sw - 4, sh.y + 9); g.lineTo(sx + sw - 20, sh.y + 9); g.lineTo(sx + sw - 4, sh.y + 30); g.closePath(); g.fill();
+    }
+    /* hanging bundles beside shelves */
+    drawBundle(g, W * 0.062, H * 0.115, H * 0.13, LAV, 31, Math.sin(t * 0.0006) * 0.02);
+    drawBundle(g, W * 0.128, H * 0.105, H * 0.115, SAGE, 47, Math.sin(t * 0.0006 + 2) * 0.02);
+    drawBundle(g, W * 0.095, H * 0.585, H * 0.12, WHEAT, 59, Math.sin(t * 0.0006 + 4) * 0.018);
+  } else {
+    drawBundle(g, W * 0.055, H * 0.075, H * 0.085, LAV, 31, Math.sin(t * 0.0006) * 0.02);
+  }
+
+  /* ---- pendant lamp ---- */
+  const lampX = cab.x + cab.w * 0.5, lampY = H * 0.055;
+  const flick = 0.94 + Math.sin(t * 0.011) * 0.02 + Math.sin(t * 0.037) * 0.015;
+  const glow = g.createRadialGradient(lampX, lampY + 26, 4, lampX, lampY + 26, W * 0.34);
+  glow.addColorStop(0, `rgba(255,214,150,${0.30 * flick})`);
+  glow.addColorStop(0.5, `rgba(255,200,130,${0.10 * flick})`);
+  glow.addColorStop(1, "rgba(255,200,130,0)");
+  g.fillStyle = glow; g.fillRect(lampX - W * 0.34, 0, W * 0.68, H * 0.75);
+  g.strokeStyle = "rgba(20,14,8,0.9)"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(lampX, 0); g.lineTo(lampX, lampY); g.stroke();
+  const shade = g.createLinearGradient(lampX - 34, lampY, lampX + 34, lampY);
+  shade.addColorStop(0, "#6e5527"); shade.addColorStop(0.5, "#c9a45f"); shade.addColorStop(1, "#5d4820");
+  g.fillStyle = shade;
+  g.beginPath();
+  g.moveTo(lampX - 9, lampY); g.lineTo(lampX + 9, lampY);
+  g.quadraticCurveTo(lampX + 36, lampY + 16, lampX + 40, lampY + 30);
+  g.lineTo(lampX - 40, lampY + 30);
+  g.quadraticCurveTo(lampX - 36, lampY + 16, lampX - 9, lampY);
+  g.fill();
+  const bulb = g.createRadialGradient(lampX, lampY + 32, 1, lampX, lampY + 32, 17);
+  bulb.addColorStop(0, `rgba(255,240,200,${0.95 * flick})`);
+  bulb.addColorStop(1, "rgba(255,210,140,0)");
+  g.fillStyle = bulb; g.beginPath(); g.arc(lampX, lampY + 32, 17, 0, Math.PI * 2); g.fill();
+
+  /* ---- arched cabinet ---- */
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 26; g.shadowOffsetY = 10;
+  const archR = cab.w / 2;
+  const cabPath = () => {
+    g.beginPath();
+    g.moveTo(cab.x, cab.y + cab.h);
+    g.lineTo(cab.x, cab.y + archR * 0.62);
+    g.quadraticCurveTo(cab.x, cab.y, cab.x + archR, cab.y);
+    g.quadraticCurveTo(cab.x + cab.w, cab.y, cab.x + cab.w, cab.y + archR * 0.62);
+    g.lineTo(cab.x + cab.w, cab.y + cab.h);
+    g.closePath();
+  };
+  cabPath();
+  const cabGrad = g.createLinearGradient(cab.x, cab.y, cab.x + cab.w, cab.y);
+  cabGrad.addColorStop(0, "#3c2812"); cabGrad.addColorStop(0.5, "#5d422a"); cabGrad.addColorStop(1, "#33220e");
+  g.fillStyle = cabGrad; g.fill();
+  g.shadowColor = "transparent";
+  cabPath(); g.clip();
+  /* interior back panel */
+  const inX = cab.x + cab.w * 0.035, inW = cab.w * 0.93;
+  const back = g.createLinearGradient(0, cab.y, 0, cab.y + cab.h);
+  back.addColorStop(0, "#2e2114"); back.addColorStop(1, "#1d130a");
+  g.fillStyle = back;
+  g.fillRect(inX, cab.y + cab.h * 0.045, inW, cab.h * 0.72);
+  /* dried wreath in the arch */
+  const wx = cab.x + cab.w / 2, wy = cab.y + cab.h * 0.088, wr = Math.min(cab.w * 0.085, 46);
+  for (let i = 0; i < 26; i++){
+    const a = (i / 26) * Math.PI * 2;
+    const px = wx + Math.cos(a) * wr, py = wy + Math.sin(a) * wr * 0.82;
+    g.fillStyle = [LAV, SAGE, WHEAT][i % 3][i % 3];
+    g.beginPath();
+    g.ellipse(px, py, 3.4 + seeded(i * 3) * 3, 6 + seeded(i * 5) * 4.5, a + 1.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#e8cf9e"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `italic 600 ${Math.max(12, cab.w * 0.034)}px ${SERIF}`;
+  g.fillText("Herboristerie", wx, wy + 1);
+  /* specimen frames 0..5 */
+  frameRects().forEach((r, i) => drawSpecimenFrame(g, r, i, t));
+  /* glass reflection */
+  const glass = g.createLinearGradient(cab.x, cab.y, cab.x + cab.w, cab.y + cab.h * 0.7);
+  glass.addColorStop(0, "rgba(255,246,220,0.10)");
+  glass.addColorStop(0.35, "rgba(255,246,220,0.015)");
+  glass.addColorStop(0.6, "rgba(255,246,220,0.07)");
+  glass.addColorStop(1, "rgba(255,246,220,0)");
+  g.fillStyle = glass;
+  g.fillRect(inX, cab.y + cab.h * 0.045, inW, cab.h * 0.72);
+  /* centre mullion + brass handles */
+  g.fillStyle = "rgba(40,26,12,0.9)";
+  g.fillRect(cab.x + cab.w / 2 - 3, cab.y + cab.h * 0.05, 6, cab.h * 0.715);
+  brassDot(g, cab.x + cab.w / 2 - 14, cab.y + cab.h * 0.42, 6);
+  brassDot(g, cab.x + cab.w / 2 + 14, cab.y + cab.h * 0.42, 6);
+
+  /* counter shelf: mortar, scale, books, small bottles */
+  const counterY = cab.y + cab.h * 0.765;
+  woodPanel(g, cab.x + cab.w * 0.02, counterY, cab.w * 0.96, 10, "#6b4c2c", "#402a12", 91);
+  const cs = Math.min(1, cab.w / 560);
+  /* mortar */
+  const mx = cab.x + cab.w * 0.16;
+  g.fillStyle = "#8d8578";
+  g.beginPath();
+  g.moveTo(mx - 26 * cs, counterY - 16 * cs);
+  g.quadraticCurveTo(mx, counterY + 4 * cs, mx + 26 * cs, counterY - 16 * cs);
+  g.lineTo(mx + 21 * cs, counterY - 20 * cs); g.lineTo(mx - 21 * cs, counterY - 20 * cs);
+  g.closePath(); g.fill();
+  g.fillStyle = "#6f675a";
+  g.beginPath(); g.ellipse(mx, counterY - 19 * cs, 21 * cs, 4.5 * cs, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = "#7d7466"; g.lineWidth = 5 * cs; g.lineCap = "round";
+  g.beginPath(); g.moveTo(mx + 4 * cs, counterY - 20 * cs); g.lineTo(mx + 24 * cs, counterY - 40 * cs); g.stroke();
+  /* balance scale */
+  const bx = cab.x + cab.w * 0.50, by = counterY;
+  g.strokeStyle = "#b08d57"; g.lineWidth = 2.4;
+  g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by - 52 * cs); g.stroke();
+  const tilt = Math.sin(t * 0.0009) * 0.03;
+  g.save(); g.translate(bx, by - 52 * cs); g.rotate(tilt);
+  g.beginPath(); g.moveTo(-52 * cs, 0); g.lineTo(52 * cs, 0); g.stroke();
+  for (const sgn of [-1, 1]){
+    const px = sgn * 52 * cs;
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(px, 0); g.lineTo(px - 15 * cs, 20 * cs);
+    g.moveTo(px, 0); g.lineTo(px + 15 * cs, 20 * cs);
+    g.stroke();
+    g.fillStyle = "#c9a45f";
+    g.beginPath();
+    g.moveTo(px - 17 * cs, 20 * cs);
+    g.quadraticCurveTo(px, 31 * cs, px + 17 * cs, 20 * cs);
+    g.closePath(); g.fill();
+  }
+  g.restore();
+  brassDot(g, bx, by - 56 * cs, 4);
+  g.fillStyle = "#8a6c3c";
+  g.beginPath(); g.ellipse(bx, by - 1, 17 * cs, 4 * cs, 0, 0, Math.PI * 2); g.fill();
+  /* old books */
+  const bookCols = ["#5d3b2e", "#33473a", "#6b5636", "#4a2f33"];
+  let bookX = cab.x + cab.w * 0.70;
+  bookCols.forEach((col, i) => {
+    const bw = (13 + seeded(i * 7) * 6) * cs, bh = (44 + seeded(i * 11) * 12) * cs;
+    g.fillStyle = col;
+    rr(g, bookX, counterY - bh, bw, bh, 2); g.fill();
+    g.fillStyle = "rgba(232,207,158,0.55)";
+    g.fillRect(bookX + 2, counterY - bh + 6 * cs, bw - 4, 1.6);
+    g.fillRect(bookX + 2, counterY - 9 * cs, bw - 4, 1.6);
+    bookX += bw + 2.5;
+  });
+  drawBottle(g, cab.x + cab.w * 0.055, counterY, 30 * cs + 8, 52 * cs + 14, "Absinthe", ["#2c4034","#47634e"], 123);
+  drawBottle(g, cab.x + cab.w * 0.905, counterY, 26 * cs + 8, 46 * cs + 12, "Mélisse", ["#4a3a24","#77603a"], 131);
+
+  /* drawers */
+  for (let d = 0; d < 2; d++){
+    const dg = drawerGeom(d);
+    if (drawers[d] > 0.02){
+      /* extended tray */
+      const trayY = dg.y + dg.h;
+      g.fillStyle = "rgba(0,0,0,0.45)";
+      g.beginPath();
+      g.moveTo(dg.x + 8, trayY + dg.ext + 16);
+      g.lineTo(dg.x + dg.w - 8, trayY + dg.ext + 16);
+      g.lineTo(dg.x + dg.w - 26, trayY + dg.ext + 34);
+      g.lineTo(dg.x + 26, trayY + dg.ext + 34);
+      g.closePath(); g.fill();
+      const trayGrad = g.createLinearGradient(0, trayY, 0, trayY + dg.ext + 14);
+      trayGrad.addColorStop(0, "#241708"); trayGrad.addColorStop(1, "#4a3520");
+      g.fillStyle = trayGrad;
+      g.beginPath();
+      g.moveTo(dg.x + 14, trayY);
+      g.lineTo(dg.x + dg.w - 14, trayY);
+      g.lineTo(dg.x + dg.w - 4, trayY + dg.ext + 14);
+      g.lineTo(dg.x + 4, trayY + dg.ext + 14);
+      g.closePath(); g.fill();
+      g.strokeStyle = "rgba(232,207,158,0.25)"; g.lineWidth = 1; g.stroke();
+      if (drawers[d] > 0.45){
+        drawerFrameRects(d).forEach((r, i) => drawSpecimenFrame(g, r, 6 + d * 3 + i, t));
+      }
+    }
+    /* drawer front */
+    g.save();
+    g.shadowColor = "rgba(0,0,0,0.5)"; g.shadowBlur = 8; g.shadowOffsetY = 3;
+    woodPanel(g, dg.x, dg.y, dg.w, dg.h, "#54391e", "#33200c", 40 + d * 9);
+    g.restore();
+    g.strokeStyle = "rgba(232,207,158,0.28)"; g.lineWidth = 1;
+    g.strokeRect(dg.x + 7, dg.y + 6, dg.w - 14, dg.h - 12);
+    /* label holder */
+    const lw = Math.min(120, dg.w * 0.26), lh = Math.min(20, dg.h * 0.42);
+    const lx = dg.x + (dg.w - lw) / 2, ly = dg.y + (dg.h - lh) / 2;
+    g.fillStyle = "#ece0c4"; rr(g, lx, ly, lw, lh, 2); g.fill();
+    g.strokeStyle = "#b08d57"; g.lineWidth = 1.6; rr(g, lx, ly, lw, lh, 2); g.stroke();
+    g.fillStyle = "#54432a"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `italic 600 ${Math.max(10, lh * 0.62)}px ${SERIF}`;
+    g.fillText(d === 0 ? "Herbes séchées" : "Photographies", dg.x + dg.w / 2, ly + lh / 2 + 1);
+    brassDot(g, dg.x + dg.w * 0.14, dg.y + dg.h / 2, 5.5);
+    brassDot(g, dg.x + dg.w * 0.86, dg.y + dg.h / 2, 5.5);
+    hotspots.push({ x: dg.x, y: dg.y, w: dg.w, h: dg.h, type: "drawer", index: d });
+  }
+  g.restore(); /* unclip cabinet */
+
+  /* cabinet feet shadow */
+  g.fillStyle = "rgba(0,0,0,0.4)";
+  g.beginPath(); g.ellipse(cab.x + cab.w / 2, floorY + 8, cab.w * 0.52, 13, 0, 0, Math.PI * 2); g.fill();
+
+  /* ladder leaning at cabinet left (desktop) */
+  if (!MOBILE){
+    g.save();
+    g.translate(cab.x - W * 0.018, floorY);
+    g.rotate(0.10);
+    const lh2 = cab.h * 0.86;
+    woodPanel(g, -26, -lh2, 9, lh2, "#6b4c2c", "#402a12", 201);
+    woodPanel(g, 17, -lh2, 9, lh2, "#6b4c2c", "#402a12", 207);
+    for (let i = 0; i < 6; i++){
+      const ry = -lh2 + (i + 0.7) * (lh2 / 6.4);
+      woodPanel(g, -24, ry, 48, 7, "#7a5834", "#4a3013", 210 + i);
+    }
+    g.restore();
+    /* stool with a plant pot, right of cabinet */
+    const stx = cab.x + cab.w + W * 0.045;
+    if (stx < door.x - 70){
+      woodPanel(g, stx - 34, floorY - H * 0.115, 68, 9, "#6b4c2c", "#402a12", 301);
+      woodPanel(g, stx - 30, floorY - H * 0.115, 8, H * 0.115, "#54391e", "#33200c", 303);
+      woodPanel(g, stx + 22, floorY - H * 0.115, 8, H * 0.115, "#54391e", "#33200c", 305);
+      g.fillStyle = "#7a4a34";
+      g.beginPath();
+      g.moveTo(stx - 20, floorY - H * 0.115 - 30);
+      g.lineTo(stx + 20, floorY - H * 0.115 - 30);
+      g.lineTo(stx + 14, floorY - H * 0.115);
+      g.lineTo(stx - 14, floorY - H * 0.115);
+      g.closePath(); g.fill();
+      g.fillStyle = "#8d5a40"; g.fillRect(stx - 22, floorY - H * 0.115 - 36, 44, 8);
+      for (let i = 0; i < 9; i++){
+        const a = -Math.PI / 2 + (i / 8 - 0.5) * 1.5;
+        const ex = stx + Math.cos(a) * 34, ey = floorY - H * 0.115 - 36 + Math.sin(a) * 44;
+        g.strokeStyle = "rgba(112,130,100,0.9)"; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(stx, floorY - H * 0.115 - 34);
+        g.quadraticCurveTo(stx + Math.cos(a) * 16, floorY - H * 0.115 - 58, ex, ey); g.stroke();
+        g.fillStyle = SAGE[i % 3];
+        g.beginPath(); g.ellipse(ex, ey, 4, 7, a + 1.4, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+
+  /* ---- the darkroom door ---- */
+  drawDoor(g, door, t, true);
+  hotspots.push({ x: door.x, y: door.y, w: door.w, h: door.h, type: "door", index: 0 });
+
+  /* bundles flanking the door */
+  drawBundle(g, door.x - (MOBILE ? 14 : 30), door.y + door.h * 0.10, H * 0.115, LAV, 71, Math.sin(t * 0.0006 + 1) * 0.02);
+  if (!MOBILE) drawBundle(g, door.x + door.w + 30, door.y + door.h * 0.08, H * 0.10, SAGE, 83, Math.sin(t * 0.0006 + 3) * 0.02);
+
+  drawDust(g, t, "255,232,190");
+}
+
+function drawDoor(g, door, t, redGlow){
+  const pulse = 0.88 + Math.sin(t * 0.0016) * 0.12;
+  /* glow spilling around the door */
+  const spill = g.createRadialGradient(door.x + door.w / 2, door.y + door.h * 0.4, 10,
+                                       door.x + door.w / 2, door.y + door.h * 0.4, door.w * 1.9);
+  spill.addColorStop(0, redGlow ? `rgba(190,45,32,${0.34 * pulse})` : "rgba(255,214,150,0.22)");
+  spill.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = spill;
+  g.fillRect(door.x - door.w, door.y - door.h * 0.2, door.w * 3, door.h * 1.3);
+  /* frame */
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.65)"; g.shadowBlur = 22; g.shadowOffsetY = 8;
+  woodPanel(g, door.x - 10, door.y - 12, door.w + 20, door.h + 12, "#4a3018", "#2a1a08", 401);
+  g.restore();
+  woodPanel(g, door.x, door.y, door.w, door.h, "#3e2a14", "#211305", 403);
+  /* frosted glass upper half */
+  const gx = door.x + door.w * 0.14, gy = door.y + door.h * 0.07;
+  const gw = door.w * 0.72, gh = door.h * 0.40;
+  const glassGrad = g.createRadialGradient(gx + gw / 2, gy + gh * 0.45, 4, gx + gw / 2, gy + gh * 0.45, gw * 0.95);
+  if (redGlow){
+    glassGrad.addColorStop(0, `rgba(255,120,90,${0.95 * pulse})`);
+    glassGrad.addColorStop(0.45, `rgba(205,52,36,${0.92 * pulse})`);
+    glassGrad.addColorStop(1, "rgba(110,22,16,0.96)");
+  } else {
+    glassGrad.addColorStop(0, "rgba(255,232,190,0.95)");
+    glassGrad.addColorStop(1, "rgba(190,150,95,0.9)");
+  }
+  g.fillStyle = glassGrad;
+  rr(g, gx, gy, gw, gh, Math.min(26, gw * 0.32)); g.fill();
+  /* frosted texture + muntins */
+  g.save();
+  rr(g, gx, gy, gw, gh, Math.min(26, gw * 0.32)); g.clip();
+  for (let i = 0; i < 130; i++){
+    g.fillStyle = `rgba(255,255,255,${0.03 + seeded(i * 3) * 0.06})`;
+    g.beginPath();
+    g.arc(gx + seeded(i * 7 + 1) * gw, gy + seeded(i * 7 + 2) * gh, 1 + seeded(i) * 3.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  /* vague silhouette inside: hanging prints */
+  g.fillStyle = "rgba(40,6,4,0.30)";
+  for (let i = 0; i < 3; i++){
+    const px = gx + gw * (0.16 + i * 0.30), pw = gw * 0.20, ph = gh * 0.34;
+    g.fillRect(px, gy + gh * 0.16 + Math.sin(t * 0.001 + i * 2) * 2, pw, ph);
+  }
+  g.strokeStyle = "rgba(40,6,4,0.35)"; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(gx, gy + gh * 0.14); g.lineTo(gx + gw, gy + gh * 0.18); g.stroke();
+  g.restore();
+  g.strokeStyle = "rgba(20,12,5,0.9)"; g.lineWidth = 5;
+  rr(g, gx, gy, gw, gh, Math.min(26, gw * 0.32)); g.stroke();
+  g.fillStyle = "rgba(30,18,7,0.95)";
+  g.fillRect(gx + gw / 2 - 2.5, gy, 5, gh);
+  g.fillRect(gx, gy + gh / 2 - 2.5, gw, 5);
+  /* lower panels */
+  g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 2;
+  g.strokeRect(door.x + door.w * 0.14, door.y + door.h * 0.55, door.w * 0.72, door.h * 0.17);
+  g.strokeRect(door.x + door.w * 0.14, door.y + door.h * 0.76, door.w * 0.72, door.h * 0.17);
+  g.strokeStyle = "rgba(255,225,180,0.08)";
+  g.strokeRect(door.x + door.w * 0.14 + 3, door.y + door.h * 0.55 + 3, door.w * 0.72 - 6, door.h * 0.17 - 6);
+  g.strokeRect(door.x + door.w * 0.14 + 3, door.y + door.h * 0.76 + 3, door.w * 0.72 - 6, door.h * 0.17 - 6);
+  /* sign */
+  const signW = Math.min(door.w * 0.92, 168), signH = 30;
+  const signX = door.x + (door.w - signW) / 2, signY = door.y - signH - 22;
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 8; g.shadowOffsetY = 3;
+  woodPanel(g, signX, signY, signW, signH, "#54391e", "#33200c", 409);
+  g.restore();
+  g.strokeStyle = "rgba(232,207,158,0.4)"; g.lineWidth = 1;
+  g.strokeRect(signX + 3, signY + 3, signW - 6, signH - 6);
+  g.fillStyle = "#efe0bc"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `${Math.min(15, signW * 0.11)}px ${TC}`;
+  g.fillText(redGlow ? "暗房" : "藥草店", signX + signW * 0.30, signY + signH / 2 + 1, signW * 0.34);
+  g.font = `italic 600 ${Math.min(15, signW * 0.115)}px ${SERIF}`;
+  g.fillText(redGlow ? "Chambre noire" : "Herboristerie", signX + signW * 0.68, signY + signH / 2 + 1, signW * 0.58);
+  /* knob + light under door */
+  brassDot(g, door.x + door.w * 0.86, door.y + door.h * 0.52, 7);
+  g.fillStyle = redGlow ? `rgba(220,60,40,${0.55 * pulse})` : "rgba(255,214,150,0.5)";
+  g.fillRect(door.x + 3, door.y + door.h - 2, door.w - 6, 2.5);
+  const under = g.createLinearGradient(0, door.y + door.h, 0, door.y + door.h + 46);
+  under.addColorStop(0, redGlow ? `rgba(200,50,34,${0.30 * pulse})` : "rgba(255,214,150,0.20)");
+  under.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = under;
+  g.beginPath();
+  g.moveTo(door.x, door.y + door.h);
+  g.lineTo(door.x + door.w, door.y + door.h);
+  g.lineTo(door.x + door.w + 26, door.y + door.h + 46);
+  g.lineTo(door.x - 26, door.y + door.h + 46);
+  g.closePath(); g.fill();
+}
+
+const dust = Array.from({ length: 70 }, (_, i) => ({
+  x: seeded(i * 3 + 1), y: seeded(i * 3 + 2), r: 0.7 + seeded(i * 3 + 3) * 1.9,
+  sp: 0.4 + seeded(i * 7) * 1.1, ph: seeded(i * 11) * Math.PI * 2,
+}));
+function drawDust(g, t, rgb){
+  g.save();
+  for (const p of dust){
+    const x = ((p.x + t * 0.000004 * p.sp) % 1) * W + Math.sin(t * 0.0004 + p.ph) * 12;
+    const y = ((p.y + Math.sin(t * 0.00025 * p.sp + p.ph) * 0.02) % 1) * H * 0.92;
+    const a = 0.10 + 0.16 * (0.5 + 0.5 * Math.sin(t * 0.0011 + p.ph * 3));
+    g.fillStyle = `rgba(${rgb},${a})`;
+    g.beginPath(); g.arc(x, y, p.r, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+
+/* ---------- the darkroom ---------- */
+function nextUndeveloped(){
+  return slots.findIndex(s => s && !s.developed);
+}
+function darkLayout(){
+  const { floorY } = layout();
+  const table = MOBILE
+    ? { x: W * 0.06, y: H * 0.615, w: W * 0.88, h: 14 }
+    : { x: W * 0.24, y: H * 0.635, w: W * 0.56, h: 16 };
+  const trayW = table.w * 0.285, trayH = Math.min(64, H * 0.085);
+  const trays = [0, 1, 2].map(i => ({
+    x: table.x + table.w * 0.035 + i * (trayW + table.w * 0.035),
+    y: table.y - trayH, w: trayW, h: trayH,
+  }));
+  const door = MOBILE
+    ? { x: W * 0.045, y: H * 0.17, w: W * 0.20, h: floorY - H * 0.17 }
+    : { x: W * 0.035, y: H * 0.14, w: W * 0.115, h: floorY - H * 0.14 };
+  const paperW = Math.min(trayW * 0.72, 150), paperH = paperW * 1.24;
+  const paperHome = { x: table.x + table.w * 0.045, y: table.y + H * 0.055, w: paperW, h: paperH };
+  return { floorY, table, trays, door, paperHome };
+}
+function drawDarkroom(g, t){
+  const { floorY, table, trays, door, paperHome } = darkLayout();
+  drawWallAndFloor(g, true);
+
+  /* safelight glow */
+  const slX = W * (MOBILE ? 0.72 : 0.62), slY = H * 0.10;
+  const pulse = 0.92 + Math.sin(t * 0.002) * 0.08;
+  const glow = g.createRadialGradient(slX, slY, 6, slX, slY, W * 0.62);
+  glow.addColorStop(0, `rgba(215,55,38,${0.42 * pulse})`);
+  glow.addColorStop(0.45, `rgba(160,32,24,${0.18 * pulse})`);
+  glow.addColorStop(1, "rgba(120,20,16,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  /* safelight fixture */
+  g.strokeStyle = "rgba(15,6,5,0.95)"; g.lineWidth = 2.4;
+  g.beginPath(); g.moveTo(slX, 0); g.lineTo(slX, slY - 16); g.stroke();
+  g.fillStyle = "#2a1410";
+  g.beginPath();
+  g.moveTo(slX - 13, slY - 16); g.lineTo(slX + 13, slY - 16);
+  g.lineTo(slX + 34, slY + 12); g.lineTo(slX - 34, slY + 12);
+  g.closePath(); g.fill();
+  const lampFace = g.createRadialGradient(slX, slY + 13, 2, slX, slY + 13, 34);
+  lampFace.addColorStop(0, `rgba(255,130,100,${0.98 * pulse})`);
+  lampFace.addColorStop(1, "rgba(170,35,24,0.95)");
+  g.fillStyle = lampFace;
+  g.beginPath(); g.ellipse(slX, slY + 13, 34, 8.5, 0, 0, Math.PI * 2); g.fill();
+
+  /* return door (warm light) */
+  drawDoor(g, door, t, false);
+  hotspots.push({ x: door.x, y: door.y, w: door.w, h: door.h, type: "door", index: 0 });
+
+  /* drying line with developed prints */
+  const lineY = H * (MOBILE ? 0.205 : 0.185);
+  const lineX0 = MOBILE ? W * 0.30 : W * 0.205, lineX1 = W * 0.965;
+  g.strokeStyle = "rgba(230,205,170,0.5)"; g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(lineX0, lineY);
+  g.quadraticCurveTo((lineX0 + lineX1) / 2, lineY + H * 0.028, lineX1, lineY - H * 0.008);
+  g.stroke();
+  const developed = slots.map((s, i) => s && s.developed ? i : -1).filter(i => i >= 0);
+  const maxHang = MOBILE ? 5 : 8;
+  const hung = developed.slice(-maxHang);
+  hung.forEach((idx, k) => {
+    const frac = hung.length === 1 ? 0.5 : k / (hung.length - 1);
+    const hx = lineX0 + (lineX1 - lineX0) * (0.06 + frac * 0.88);
+    const sag = Math.sin(frac * Math.PI) * H * 0.020;
+    const hy = lineY + sag;
+    const pw = Math.min(W * (MOBILE ? 0.135 : 0.082), 118), ph = pw * 1.22;
+    const sway = Math.sin(t * 0.0011 + k * 1.6) * 0.035;
+    g.save();
+    g.translate(hx, hy); g.rotate(sway);
+    g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 12; g.shadowOffsetY = 6;
+    g.fillStyle = "#e9dec6";
+    g.fillRect(-pw / 2, 4, pw, ph);
+    g.shadowColor = "transparent";
+    const m = pw * 0.07;
+    coverDraw(g, slots[idx].img, -pw / 2 + m, 4 + m, pw - m * 2, ph - m * 2.6);
+    /* red safelight wash + drip sheen */
+    g.fillStyle = "rgba(190,45,32,0.16)"; g.fillRect(-pw / 2, 4, pw, ph);
+    const sheen = g.createLinearGradient(-pw / 2, 0, pw / 2, ph);
+    sheen.addColorStop(0, "rgba(255,180,150,0.13)"); sheen.addColorStop(0.5, "rgba(255,180,150,0)");
+    g.fillStyle = sheen; g.fillRect(-pw / 2, 4, pw, ph);
+    g.fillStyle = "#8c3a30"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `italic 600 ${Math.max(9, pw * 0.11)}px ${SERIF}`;
+    g.fillText("No." + String(idx + 1).padStart(2, "0"), 0, 4 + ph - m * 0.85);
+    /* clips */
+    for (const sgn of [-1, 1]){
+      g.fillStyle = "#c8a06a";
+      rr(g, sgn * pw * 0.32 - 3.5, -7, 7, 17, 2); g.fill();
+      g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(sgn * pw * 0.32 - 3.5, 1, 7, 2);
+    }
+    g.restore();
+    hotspots.push({ x: hx - pw / 2, y: hy, w: pw, h: ph + 8, type: "frame", index: idx });
+  });
+  if (!developed.length){
+    g.fillStyle = "rgba(239,214,190,0.5)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `${MOBILE ? 12 : 13.5}px ${TC}`;
+    g.fillText("晾繩還空著 — 沖好的照片會夾在這裡", (lineX0 + lineX1) / 2, lineY + H * 0.075);
+  }
+
+  /* enlarger (left of table, desktop; smaller on mobile) */
+  const ex = MOBILE ? W * 0.315 : W * 0.185;
+  const baseY = table.y + 2;
+  const colH = H * (MOBILE ? 0.30 : 0.40);
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 14; g.shadowOffsetY = 6;
+  g.fillStyle = "#241a16";
+  rr(g, ex - 52, baseY - 10, 118, 12, 3); g.fill();                    // baseboard
+  g.shadowColor = "transparent";
+  g.fillStyle = "#3a2c26"; g.fillRect(ex - 44, baseY - colH, 11, colH); // column
+  g.fillStyle = "rgba(255,190,160,0.10)"; g.fillRect(ex - 44, baseY - colH, 3, colH);
+  const headY = baseY - colH + H * 0.035;
+  const headGrad = g.createLinearGradient(ex - 40, headY, ex + 46, headY);
+  headGrad.addColorStop(0, "#1d130f"); headGrad.addColorStop(0.5, "#42322a"); headGrad.addColorStop(1, "#1d130f");
+  g.fillStyle = headGrad;
+  rr(g, ex - 40, headY, 86, H * 0.085, 7); g.fill();
+  g.fillStyle = "#2c1f19";
+  g.beginPath();
+  g.moveTo(ex - 18, headY + H * 0.085); g.lineTo(ex + 24, headY + H * 0.085);
+  g.lineTo(ex + 13, headY + H * 0.125); g.lineTo(ex - 7, headY + H * 0.125);
+  g.closePath(); g.fill();
+  brassDot(g, ex + 3, headY + H * 0.13, 5);
+  /* faint projection cone onto baseboard paper */
+  const cone = g.createLinearGradient(0, headY + H * 0.13, 0, baseY - 10);
+  cone.addColorStop(0, `rgba(255,170,140,${0.20 * pulse})`);
+  cone.addColorStop(1, "rgba(255,170,140,0.03)");
+  g.fillStyle = cone;
+  g.beginPath();
+  g.moveTo(ex - 4, headY + H * 0.13); g.lineTo(ex + 10, headY + H * 0.13);
+  g.lineTo(ex + 44, baseY - 10); g.lineTo(ex - 38, baseY - 10);
+  g.closePath(); g.fill();
+  g.fillStyle = "rgba(240,220,200,0.85)";
+  g.fillRect(ex - 34, baseY - 13, 76, 4);
+  g.restore();
+
+  /* chemical bottles + timer on a back shelf */
+  const shelfY = H * (MOBILE ? 0.50 : 0.475);
+  const shelfX = MOBILE ? W * 0.52 : W * 0.60, shelfW = MOBILE ? W * 0.42 : W * 0.335;
+  const chems = [["Révélateur", ["#3a241c","#5d3a2a"]], ["Bain d'arrêt", ["#2c2c34","#474752"]],
+                 ["Fixateur", ["#33261a","#54402a"]], ["Eau", ["#26333a","#3f545e"]]];
+  chems.forEach(([label, tint], i) => {
+    const bw = shelfW * 0.20, bh = H * (0.085 + seeded(i * 13) * 0.025);
+    drawBottle(g, shelfX + i * shelfW * 0.235, shelfY, bw, bh, label, tint, 500 + i * 19);
+  });
+  woodPanel(g, shelfX - 8, shelfY, shelfW + 16, 9, "#3e2a1a", "#211305", 601);
+  /* timer */
+  const tx = shelfX + shelfW * 0.965, ty = shelfY - H * 0.052, tr = Math.min(30, H * 0.038);
+  g.fillStyle = "#1d130f";
+  g.beginPath(); g.arc(tx, ty, tr + 5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#e6d9bd";
+  g.beginPath(); g.arc(tx, ty, tr, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "rgba(190,45,32,0.18)";
+  g.beginPath(); g.arc(tx, ty, tr, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = "#54432a"; g.lineWidth = 1.4;
+  for (let i = 0; i < 12; i++){
+    const a = i / 12 * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(tx + Math.cos(a) * tr * 0.82, ty + Math.sin(a) * tr * 0.82);
+    g.lineTo(tx + Math.cos(a) * tr * 0.94, ty + Math.sin(a) * tr * 0.94);
+    g.stroke();
+  }
+  const sec = developing && developing.phase === "developing"
+    ? developing.t * 60
+    : (t / 1000) % 60;
+  const ha = sec / 60 * Math.PI * 2 - Math.PI / 2;
+  g.strokeStyle = "#b3231b"; g.lineWidth = 2.2; g.lineCap = "round";
+  g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(ha) * tr * 0.78, ty + Math.sin(ha) * tr * 0.78); g.stroke();
+  brassDot(g, tx, ty, 3.2);
+
+  /* table */
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.65)"; g.shadowBlur = 20; g.shadowOffsetY = 10;
+  woodPanel(g, table.x - 10, table.y, table.w + 20, table.h, "#4a3018", "#2a1a08", 701);
+  g.restore();
+  woodPanel(g, table.x + 6, table.y + table.h, 12, floorY - table.y - table.h, "#33200c", "#1d1105", 703);
+  woodPanel(g, table.x + table.w - 18, table.y + table.h, 12, floorY - table.y - table.h, "#33200c", "#1d1105", 705);
+
+  /* trays */
+  const trayLabels = ["顯影 Developer", "停影 Stop", "定影 Fixer"];
+  trays.forEach((tr2, i) => {
+    g.save();
+    g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 5;
+    const tg = g.createLinearGradient(tr2.x, tr2.y, tr2.x, tr2.y + tr2.h);
+    tg.addColorStop(0, "#57504a"); tg.addColorStop(1, "#2e2a26");
+    g.fillStyle = tg;
+    g.beginPath();
+    g.moveTo(tr2.x, tr2.y + 8);
+    g.lineTo(tr2.x + tr2.w, tr2.y + 8);
+    g.lineTo(tr2.x + tr2.w - 12, tr2.y + tr2.h);
+    g.lineTo(tr2.x + 12, tr2.y + tr2.h);
+    g.closePath(); g.fill();
+    g.shadowColor = "transparent";
+    /* liquid surface */
+    const liq = g.createLinearGradient(tr2.x, tr2.y, tr2.x + tr2.w, tr2.y + 16);
+    liq.addColorStop(0, i === 0 ? "#5d1710" : "#3d1a14");
+    liq.addColorStop(0.5, i === 0 ? "#7d2015" : "#52231a");
+    liq.addColorStop(1, "#38120d");
+    g.fillStyle = liq;
+    g.beginPath(); g.ellipse(tr2.x + tr2.w / 2, tr2.y + 9, tr2.w / 2 - 3, 10, 0, 0, Math.PI * 2); g.fill();
+    /* ripple highlights */
+    g.strokeStyle = "rgba(255,170,140,0.35)"; g.lineWidth = 1.3;
+    for (let k = 0; k < 3; k++){
+      const rp = ((t * 0.00045 + k / 3 + i * 0.37) % 1);
+      g.globalAlpha = (1 - rp) * 0.7;
+      g.beginPath();
+      g.ellipse(tr2.x + tr2.w / 2, tr2.y + 9, (tr2.w / 2 - 8) * rp + 4, 9 * rp + 1.5, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = "rgba(239,220,196,0.75)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `${Math.max(10, Math.min(13, tr2.w * 0.075))}px ${TC}`;
+    g.fillText(trayLabels[i], tr2.x + tr2.w / 2, tr2.y + tr2.h - 13);
+    g.restore();
+  });
+
+  /* lower shelf the waiting paper rests on */
+  woodPanel(g, paperHome.x - 16, paperHome.y + paperHome.h + 5,
+            paperHome.w * 1.85, 10, "#3e2a1a", "#211305", 709);
+  /* paper: waiting / developing / ready */
+  const idx = developing ? developing.index : nextUndeveloped();
+  if (idx >= 0 && slots[idx]){
+    if (developing){
+      /* in tray 1, image emerging */
+      const tr0 = trays[0];
+      const pw = Math.min(tr0.w * 0.60, 150), ph = pw * 1.08;
+      const px = tr0.x + (tr0.w - pw) / 2, py = tr0.y - ph * 0.60;
+      const p = developing.phase === "ready" ? 1 : developing.t;
+      g.save();
+      g.translate(px + pw / 2, py + ph / 2);
+      g.rotate(-0.02 + Math.sin(t * 0.0013) * 0.008);
+      g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 14; g.shadowOffsetY = 6;
+      g.fillStyle = "#e9dec6"; g.fillRect(-pw / 2, -ph / 2, pw, ph);
+      g.shadowColor = "transparent";
+      const m = pw * 0.06;
+      g.save();
+      g.beginPath(); g.rect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2); g.clip();
+      /* milky paper fading as image emerges */
+      g.fillStyle = "#e4d6ba"; g.fillRect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2);
+      g.globalAlpha = Math.min(1, p * 1.15);
+      coverDraw(g, slots[idx].img, -pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2);
+      g.globalAlpha = 1;
+      /* undeveloped milky veil, stronger at edges early on */
+      const veil = g.createRadialGradient(0, 0, pw * 0.1, 0, 0, pw * 0.72);
+      veil.addColorStop(0, `rgba(228,214,186,${(1 - p) * 0.25})`);
+      veil.addColorStop(1, `rgba(228,214,186,${(1 - p) * 0.85})`);
+      g.fillStyle = veil; g.fillRect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2);
+      g.fillStyle = `rgba(190,45,32,${0.20 - p * 0.08})`;
+      g.fillRect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2);
+      g.restore();
+      /* liquid sheen sweeping */
+      const sheenX = -pw / 2 + ((t * 0.05) % (pw * 1.6));
+      const sheen = g.createLinearGradient(sheenX - 40, 0, sheenX + 40, 0);
+      sheen.addColorStop(0, "rgba(255,190,160,0)");
+      sheen.addColorStop(0.5, "rgba(255,190,160,0.20)");
+      sheen.addColorStop(1, "rgba(255,190,160,0)");
+      g.fillStyle = sheen; g.fillRect(-pw / 2, -ph / 2, pw, ph);
+      g.restore();
+      if (developing.phase === "ready"){
+        hotspots.push({ x: px, y: py, w: pw, h: ph, type: "hang", index: idx });
+      }
+    } else {
+      /* waiting paper on the table edge — draggable */
+      if (!paper.drag && !paper.placed){
+        paper.x = paperHome.x; paper.y = paperHome.y; paper.placed = true;
+      }
+      const pw = paperHome.w, ph = paperHome.h;
+      g.save();
+      g.translate(paper.x + pw / 2, paper.y + ph / 2);
+      g.rotate(paper.drag ? -0.03 : 0.015);
+      g.shadowColor = "rgba(0,0,0,0.65)"; g.shadowBlur = paper.drag ? 22 : 12;
+      g.shadowOffsetY = paper.drag ? 14 : 6;
+      g.fillStyle = "#e9dec6"; g.fillRect(-pw / 2, -ph / 2, pw, ph);
+      g.shadowColor = "transparent";
+      const m = pw * 0.07;
+      g.save();
+      g.beginPath(); g.rect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2.4); g.clip();
+      g.fillStyle = "#ded0b2"; g.fillRect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2.4);
+      g.globalAlpha = 0.16;   // latent image, barely there under safelight
+      coverDraw(g, slots[idx].img, -pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2.4);
+      g.globalAlpha = 1;
+      g.fillStyle = "rgba(190,45,32,0.22)";
+      g.fillRect(-pw / 2 + m, -ph / 2 + m, pw - m * 2, ph - m * 2.4);
+      g.restore();
+      g.fillStyle = "#8c3a30"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `italic 600 ${Math.max(10, pw * 0.10)}px ${SERIF}`;
+      g.fillText("No." + String(idx + 1).padStart(2, "0"), 0, ph / 2 - m * 0.8);
+      g.restore();
+      hotspots.push({ x: paper.x, y: paper.y, w: pw, h: ph, type: "paper", index: idx });
+      /* stack of blank paper beside it */
+      g.fillStyle = "rgba(220,205,175,0.5)";
+      g.fillRect(paperHome.x + pw + 14, paperHome.y + ph - 26, pw * 0.62, 24);
+      g.fillStyle = "rgba(240,228,205,0.75)";
+      g.fillRect(paperHome.x + pw + 12, paperHome.y + ph - 30, pw * 0.62, 24);
+    }
+  }
+
+  drawDust(g, t, "255,170,150");
+}
+
+/* ---------- frame render ---------- */
+function render(t){
+  hotspots = [];
+  sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (room === "shop") drawShop(sctx, t); else drawDarkroom(sctx, t);
+  /* vignette + grain on the scene itself */
+  const vg = sctx.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.42, W / 2, H * 0.52, Math.max(W, H) * 0.78);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, room === "dark" ? "rgba(5,0,0,0.62)" : "rgba(4,10,6,0.55)");
+  sctx.fillStyle = vg; sctx.fillRect(0, 0, W, H);
+  sctx.save();
+  sctx.globalAlpha = 0.05;
+  const pat = sctx.createPattern(grainC, "repeat");
+  sctx.translate(-(Math.random() * 140) | 0, -(Math.random() * 140) | 0);
+  sctx.fillStyle = pat;
+  sctx.fillRect(0, 0, W + 140, H + 140);
+  sctx.restore();
+
+  /* blit to screen, applying door transition zoom */
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0d1511"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (transition){
+    const p = Math.min(1, transition.t);
+    const half = p < 0.5 ? p * 2 : (1 - p) * 2;          // 0 -> 1 -> 0
+    const ease = half * half * (3 - 2 * half);
+    const scale = 1 + ease * 2.6;
+    const cx = transition.cx * DPR, cy = transition.cy * DPR;
+    ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.translate(-cx, -cy);
+    ctx.drawImage(scene, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = transition.dir === "in"
+      ? `rgba(60,8,6,${ease * 0.92})`
+      : `rgba(10,18,12,${ease * 0.92})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.drawImage(scene, 0, 0);
+    if (room === "shop" && mag.on) drawMagnifier(t);
+  }
+}
+function drawMagnifier(t){
+  const zoom = 1.9, r = mag.r;
+  ctx.save();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  /* handle */
+  const hx = mag.x + r * 0.72, hy = mag.y + r * 0.72;
+  ctx.strokeStyle = "#3c2812"; ctx.lineWidth = 13; ctx.lineCap = "round";
+  ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 5;
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + r * 0.62, hy + r * 0.62); ctx.stroke();
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "rgba(232,207,158,0.25)"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(hx - 2, hy - 2); ctx.lineTo(hx + r * 0.62 - 2, hy + r * 0.62 - 2); ctx.stroke();
+  /* lens: magnified scene */
+  ctx.beginPath(); ctx.arc(mag.x, mag.y, r, 0, Math.PI * 2); ctx.clip();
+  const src = (r * 2 / zoom) * DPR;
+  ctx.drawImage(scene,
+    mag.x * DPR - src / 2, mag.y * DPR - src / 2, src, src,
+    mag.x - r, mag.y - r, r * 2, r * 2);
+  const sheen = ctx.createLinearGradient(mag.x - r, mag.y - r, mag.x + r * 0.4, mag.y + r * 0.4);
+  sheen.addColorStop(0, "rgba(255,250,235,0.20)");
+  sheen.addColorStop(0.4, "rgba(255,250,235,0.02)");
+  sheen.addColorStop(1, "rgba(255,250,235,0)");
+  ctx.fillStyle = sheen;
+  ctx.beginPath(); ctx.arc(mag.x, mag.y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const rim = ctx.createLinearGradient(mag.x - r, mag.y - r, mag.x + r, mag.y + r);
+  rim.addColorStop(0, "#e8cf9e"); rim.addColorStop(0.5, "#b08d57"); rim.addColorStop(1, "#6e5527");
+  ctx.strokeStyle = rim; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(mag.x, mag.y, r + 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(mag.x, mag.y, r - 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+
+/* ---------- interactions ---------- */
+function goThroughDoor(){
+  if (transition) return;
+  playDoor();
+  const d = room === "shop" ? layout().door : darkLayout().door;
+  transition = { t: 0, dir: room === "shop" ? "in" : "out",
+                 cx: d.x + d.w / 2, cy: d.y + d.h * 0.42, swapped: false };
+}
+function startDeveloping(index){
+  if (developing) return;
+  const idx = (typeof index === "number" && slots[index] && !slots[index].developed)
+    ? index : nextUndeveloped();
+  if (idx < 0){
+    setHint(slots.some(Boolean) ? "全部都沖洗好了" : "還沒有照片 — 先放照片進藥草櫃");
+    return;
+  }
+  developing = { index: idx, t: 0, phase: "developing" };
+  paper.drag = false;
+  playWater();
+  refreshUI(); defaultHint();
+}
+function hangDeveloped(){
+  if (!developing || developing.phase !== "ready") return;
+  slots[developing.index].developed = true;
+  developing = null;
+  paper.placed = false;
+  playClip();
+  savePhotos(); refreshUI(); defaultHint();
+}
+function toggleDrawers(force){
+  const open = typeof force === "boolean" ? force : !(drawerTarget[0] > 0.5);
+  drawerTarget = [open ? 1 : 0, open ? 1 : 0];
+  playDrawer();
+  refreshUI();
+}
+function hitAt(x, y){
+  for (let i = hotspots.length - 1; i >= 0; i--){
+    const h = hotspots[i];
+    if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h;
+  }
+  return null;
+}
+let downPos = null, downHit = null, moved = false;
+canvas.addEventListener("pointerdown", e => {
+  audio(); /* unlock on gesture */
+  const x = e.clientX, y = e.clientY;
+  downPos = { x, y }; moved = false;
+  downHit = hitAt(x, y);
+  if (room === "shop" && mag.on && !transition){
+    const d = Math.hypot(x - mag.x, y - mag.y);
+    const handleD = Math.hypot(x - (mag.x + mag.r * 1.05), y - (mag.y + mag.r * 1.05));
+    if (d <= mag.r + 6 || handleD <= mag.r * 0.55){
+      mag.drag = true;
+      mag.dx = x - mag.x; mag.dy = y - mag.y;
+      canvas.classList.add("grabbing");
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  if (room === "dark" && downHit && downHit.type === "paper" && !developing){
+    paper.drag = true;
+    paper.dx = x - paper.x; paper.dy = y - paper.y;
+    canvas.classList.add("grabbing");
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+canvas.addEventListener("pointermove", e => {
+  const x = e.clientX, y = e.clientY;
+  if (downPos && Math.hypot(x - downPos.x, y - downPos.y) > 7) moved = true;
+  if (mag.drag){
+    mag.x = Math.max(mag.r * 0.4, Math.min(W - mag.r * 0.4, x - mag.dx));
+    mag.y = Math.max(mag.r * 0.4, Math.min(H - mag.r * 0.4, y - mag.dy));
+    return;
+  }
+  if (paper.drag){
+    paper.x = x - paper.dx; paper.y = y - paper.dy;
+    return;
+  }
+  /* hover cursor */
+  if (transition){ canvas.className = ""; return; }
+  if (room === "shop" && mag.on && Math.hypot(x - mag.x, y - mag.y) <= mag.r + 6){
+    canvas.className = "grab"; return;
+  }
+  const h = hitAt(x, y);
+  canvas.className = h ? (h.type === "paper" ? "grab" : "hot") : "";
+});
+canvas.addEventListener("pointerup", e => {
+  const x = e.clientX, y = e.clientY;
+  canvas.classList.remove("grabbing");
+  if (mag.drag){ mag.drag = false; downPos = null; return; }
+  if (paper.drag){
+    paper.drag = false;
+    const { trays, paperHome } = darkLayout();
+    const cx = paper.x + paperHome.w / 2, cy = paper.y + paperHome.h / 2;
+    const tr0 = trays[0];
+    if (cx > tr0.x - 24 && cx < tr0.x + tr0.w + 24 && cy > tr0.y - 70 && cy < tr0.y + tr0.h + 40){
+      startDeveloping(nextUndeveloped());
+    } else {
+      paper.placed = false;   // snap home next frame
+      playTick();
+    }
+    downPos = null;
+    return;
+  }
+  if (moved || transition){ downPos = null; return; }
+  const h = hitAt(x, y);
+  downPos = null;
+  if (!h) return;
+  if (h.type === "door") goThroughDoor();
+  else if (h.type === "drawer"){
+    drawerTarget[h.index] = drawerTarget[h.index] > 0.5 ? 0 : 1;
+    playDrawer(); refreshUI();
+  }
+  else if (h.type === "frame"){
+    if (slots[h.index]) openLightbox(h.index);
+    else pickFiles(h.index);
+  }
+  else if (h.type === "hang") hangDeveloped();
+  else if (h.type === "paper") startDeveloping(nextUndeveloped());
+});
+canvas.addEventListener("pointercancel", () => {
+  mag.drag = false;
+  if (paper.drag){ paper.drag = false; paper.placed = false; }
+  downPos = null;
+  canvas.classList.remove("grabbing");
+});
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeLightbox();
+  if (e.key === "d" || e.key === "D") goThroughDoor();
+});
+
+/* ---------- lightbox ---------- */
+let lbIndex = -1;
+function openLightbox(i){
+  lbIndex = i;
+  const s = slots[i];
+  if (!s) return;
+  $("lbImg").src = s.src;
+  $("lbCap").innerHTML = "No." + String(i + 1).padStart(2, "0") +
+    (s.developed ? '　<span class="dot">●</span> 已沖洗' : "　尚未沖洗");
+  $("lbDevelop").hidden = s.developed;
+  $("lightbox").classList.add("show");
+  playTick();
+}
+function closeLightbox(){ $("lightbox").classList.remove("show"); lbIndex = -1; }
+$("lbClose").addEventListener("click", closeLightbox);
+$("lightbox").addEventListener("click", e => { if (e.target === $("lightbox")) closeLightbox(); });
+$("lbReplace").addEventListener("click", () => { const i = lbIndex; closeLightbox(); pickFiles(i); });
+$("lbRemove").addEventListener("click", () => {
+  if (lbIndex >= 0){
+    if (developing && developing.index === lbIndex) developing = null;
+    slots[lbIndex] = null;
+    paper.placed = false;
+    savePhotos(); refreshUI(); defaultHint(); playTick();
+  }
+  closeLightbox();
+});
+$("lbDevelop").addEventListener("click", () => {
+  const i = lbIndex;
+  closeLightbox();
+  if (room === "shop"){
+    goThroughDoor();
+    setTimeout(() => startDeveloping(i), 1150);
+  } else startDeveloping(i);
+});
+
+/* ---------- controls ---------- */
+function refreshUI(){
+  const inDark = room === "dark";
+  $("btnDrawer").hidden = inDark;
+  $("btnMag").hidden = inDark;
+  $("btnDevelop").hidden = !inDark;
+  $("btnDoor").textContent = inDark ? "回藥草店" : "推門進暗房";
+  $("btnDrawer").textContent = drawerTarget[0] > 0.5 ? "合上抽屜" : "拉開抽屜";
+  $("btnMag").classList.toggle("on", mag.on);
+  $("btnSound").classList.toggle("on", soundOn);
+  const devBtn = $("btnDevelop");
+  if (developing && developing.phase === "ready"){
+    devBtn.textContent = "夾上晾繩"; devBtn.disabled = false;
+  } else if (developing){
+    devBtn.textContent = "沖洗中…"; devBtn.disabled = true;
+  } else {
+    devBtn.textContent = "沖洗下一張";
+    devBtn.disabled = nextUndeveloped() < 0;
+  }
+  const n = slots.filter(Boolean).length;
+  $("btnClear").hidden = n === 0;
+  $("btnUpload").textContent = n === 0 ? "放入照片" : `放入照片 ${n}/12`;
+}
+$("btnUpload").addEventListener("click", () => pickFiles(-1));
+$("btnDrawer").addEventListener("click", () => toggleDrawers());
+$("btnMag").addEventListener("click", () => { mag.on = !mag.on; playTick(); refreshUI(); });
+$("btnDoor").addEventListener("click", goThroughDoor);
+$("btnDevelop").addEventListener("click", () => {
+  if (developing && developing.phase === "ready") hangDeveloped();
+  else startDeveloping();
+});
+$("btnSound").addEventListener("click", () => {
+  soundOn = !soundOn;
+  if (soundOn) playTick();
+  refreshUI();
+});
+$("btnFull").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => setHint("這個瀏覽器不支援全螢幕"));
+});
+let clearArmed = 0;
+$("btnClear").addEventListener("click", () => {
+  const btn = $("btnClear");
+  if (Date.now() - clearArmed < 3200){
+    slots = new Array(MAX_PHOTOS).fill(null);
+    developing = null; paper.placed = false; clearArmed = 0;
+    btn.textContent = "清除照片"; btn.classList.remove("warn");
+    savePhotos(); refreshUI(); defaultHint(); playDrawer();
+  } else {
+    clearArmed = Date.now();
+    btn.textContent = "確定清除全部？"; btn.classList.add("warn");
+    setTimeout(() => {
+      if (Date.now() - clearArmed >= 3200){
+        btn.textContent = "清除照片"; btn.classList.remove("warn");
+      }
+    }, 3300);
+  }
+});
+
+/* ---------- main loop ---------- */
+let lastT = performance.now();
+function loop(now){
+  const dt = Math.min(50, now - lastT); lastT = now;
+  for (let d = 0; d < 2; d++){
+    const diff = drawerTarget[d] - drawers[d];
+    if (Math.abs(diff) > 0.001) drawers[d] += diff * Math.min(1, dt * 0.006);
+    else drawers[d] = drawerTarget[d];
+  }
+  if (developing && developing.phase === "developing"){
+    developing.t += dt / 4600;
+    if (developing.t >= 1){
+      developing.t = 1; developing.phase = "ready";
+      playWater(); refreshUI(); defaultHint();
+    }
+  }
+  if (transition){
+    transition.t += dt / 980;
+    if (transition.t >= 0.52 && !transition.swapped){
+      transition.swapped = true;
+      room = room === "shop" ? "dark" : "shop";
+      paper.placed = false;
+      const d = room === "shop" ? layout().door : darkLayout().door;
+      transition.cx = d.x + d.w / 2; transition.cy = d.y + d.h * 0.42;
+      refreshUI(); defaultHint();
+    }
+    if (transition.t >= 1) transition = null;
+  }
+  render(now);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- boot ---------- */
+resize();
+refreshUI();
+loadPhotos();
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
