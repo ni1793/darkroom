@@ -42,14 +42,34 @@
   偶爾還有稀有的小東西，會記入收藏冊。合上抽屜後，下次要再打一次數字。
 - 聲音與全螢幕在角落選單裡開關。手機上所有拖曳都有按鈕替代，
   也可以雙指縮放看小字。
+- 前方長椅上有一台唱機，裡面是店主自己的四首歌（Submerged Starlight、
+  Natural Studio Decay、Still Room、Empty Chair Resonance）。點唱機打開
+  播放清單、自己按播放才會出聲，不會自動播放；播放中換歌會直接接著播，
+  播完自動接下一首，也可以調音量、拖進度。音樂在藥草店是清楚的，
+  推門進暗房會變小變悶，像隔著牆聽；回藥草店就恢復。歌是店主固定放的四首，
+  訪客不能換成自己的歌。
 
 ## 技術
 
-單一 `index.html`，無外部素材、無外部請求，離線可跑。場景是 Three.js 3D，
+`index.html`（約 1.0 MB）加 `tracks/` 子目錄裡 61 個唱機歌檔分片：
+每首歌（前兩首是響度對齊的網頁版）以 base64 字串切成每片
+350,000 字元（≤350 KB）的純文字檔——Submerged Starlight 14 片
+（`tracks/submerged-starlight-01.txt` … `-14.txt`）、
+Natural Studio Decay 14 片（`tracks/natural-studio-decay-01.txt` … `-14.txt`）、
+Still Room 17 片（`tracks/still-room-01.txt` … `-17.txt`）、
+Empty Chair Resonance 16 片（`tracks/empty-chair-resonance-01.txt` … `-16.txt`）；
+沒有 mp3 檔，也無其他外部素材、無外部請求。
+頁面載入時不抓任何一首歌；按下播放（或播放中換歌）才 fetch 那一首的
+全部分片、依序串接回 base64 交給播放器解碼，沒播到的歌不會先抓，
+播過的留在記憶體裡，換回來不重抓。`tracks/` 必須與 `index.html`
+同層並以 http(s) 提供（GitHub Pages 即可）；直接用 `file://` 開
+`index.html` 抓不到歌。
+場景是 Three.js 3D，
 與 Muse Space「藥草店與暗房」同一套場景程式碼打包而成：墨綠牆、拱形玻璃櫃、
-乾燥藥草束、法文標籤藥草瓶、黃銅吊燈；暗房有紅色安全燈、放大機、
-三個顯影盤、藥水瓶、計時器與晾繩，鏡頭會真的穿過門走進去。
-聲音以 WebAudio 即時合成。
+乾燥藥草束、法文標籤藥草瓶、黃銅吊燈、長椅上的唱機；暗房有紅色安全燈、
+放大機、三個顯影盤、藥水瓶、計時器與晾繩，鏡頭會真的穿過門走進去。
+環境音效以 WebAudio 即時合成；唱機音樂走同一條 WebAudio 鏈，
+進暗房時以低通濾波加增益衰減做出隔牆的悶聲。
 
 照片的顏色是真的從像素量出來的：主色決定配哪種藥草，藥草再決定顯影配方
 與隱藏數字，所以每個人的照片組合不同，謎底也不同。照片在存入前會縮至
@@ -58,6 +78,21 @@
 
 ## 部署（GitHub Pages）
 
-把 `index.html`（與本 README、`.nojekyll`）放到公開 repo 的根目錄，
+把以下檔案放到公開 repo 的根目錄就好（四首歌是 `tracks/` 裡的
+base64 分片文字檔，不要另外放 mp3 檔；舊版的四個 `track-*.js`
+大檔已不用，repo 裡若還有請刪掉）：
+
+- `index.html`
+- `tracks/submerged-starlight-01.txt` … `tracks/submerged-starlight-14.txt`（14 個）
+- `tracks/natural-studio-decay-01.txt` … `tracks/natural-studio-decay-14.txt`（14 個）
+- `tracks/still-room-01.txt` … `tracks/still-room-17.txt`（17 個）
+- `tracks/empty-chair-resonance-01.txt` … `tracks/empty-chair-resonance-16.txt`（16 個）
+- `README.md`
+- `.nojekyll`
+
+共 64 個檔案。推送工具有大小限制時分批推：第一批只放
+`index.html`＋`README.md`＋`.nojekyll`（約 1.02 MB），之後每批
+放 3 個分片（約 1.05 MB），61 個分片共 21 批。
+
 在 repo 的 Settings → Pages 選擇從 `main` 分支根目錄發布即可。
 網址：<https://ni1793.github.io/darkroom/>
